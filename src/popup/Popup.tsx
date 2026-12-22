@@ -9,6 +9,7 @@ import {
   SkipBack,
   SkipForward,
   SquarePlay,
+  Undo2,
 } from 'lucide-react';
 import browser from 'webextension-polyfill';
 import * as Q from '../domain/queue';
@@ -51,6 +52,12 @@ export function Popup() {
     refreshStatus();
   };
 
+  const undoGather = async () => {
+    const { reopened } = await send({ type: 'tabs/undoGather' });
+    setNotice(reopened ? `Reopened ${reopened} ${reopened === 1 ? 'tab' : 'tabs'}` : 'Nothing to undo');
+    refreshStatus();
+  };
+
   const goToPlayer = async () => {
     await send({ type: 'player/focus' });
     window.close();
@@ -62,7 +69,7 @@ export function Popup() {
         <img src="/icons/icon48.png" alt="" className="logo" />
         <div className="top-text">
           <h1>QueueTube</h1>
-          <p>{[position, remaining].filter(Boolean).join(' · ')}</p>
+          <p>{[status.space === 'private' && 'Private window', position, remaining].filter(Boolean).join(' · ')}</p>
         </div>
         <button className="icon-btn" onClick={() => browser.runtime.openOptionsPage()} aria-label="Settings" title="Settings">
           <SettingsIcon />
@@ -144,6 +151,12 @@ export function Popup() {
           Gather open tabs
           <kbd>Alt+Shift+Q</kbd>
         </button>
+        {status.gatheredTabs > 0 && (
+          <button className="item" onClick={undoGather}>
+            <Undo2 aria-hidden="true" />
+            Undo gather ({status.gatheredTabs} {status.gatheredTabs === 1 ? 'tab' : 'tabs'})
+          </button>
+        )}
         <button
           className="item"
           disabled={!hasPlayer}

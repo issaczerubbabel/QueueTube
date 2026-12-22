@@ -106,15 +106,45 @@ export function enqueue(
   settings: Pick<Settings, 'allowDuplicates'>,
   clock: Clock = systemClock
 ): Queue {
+  return enqueueTracked(queue, videos, settings, clock).queue;
+}
+
+/**
+ * Like `enqueue`, and also reports which entry each video became: `entryIds[i]` is the new
+ * entry for `videos[i]`, or null when it was skipped as a duplicate.
+ */
+export function enqueueTracked(
+  queue: Queue,
+  videos: Video[],
+  settings: Pick<Settings, 'allowDuplicates'>,
+  clock: Clock = systemClock
+): { queue: Queue; entryIds: (string | null)[] } {
   const seen = new Set(queue.entries.map((e) => e.videoId));
   const added: Entry[] = [];
+  const entryIds: (string | null)[] = [];
   for (const video of videos) {
-    if (!settings.allowDuplicates && seen.has(video.videoId)) continue;
+    if (!settings.allowDuplicates && seen.has(video.videoId)) {
+      entryIds.push(null);
+      continue;
+    }
     seen.add(video.videoId);
-    added.push({ ...video, id: clock.newId(), addedAt: clock.now() });
+    const entry: Entry = { ...video, id: clock.newId(), addedAt: clock.now() };
+    added.push(entry);
+    entryIds.push(entry.id);
   }
-  if (added.length === 0) return queue;
-  return { ...queue, entries: [...queue.entries, ...added] };
+  if (added.length === 0) return { queue, entryIds };
+  return { queue: { ...queue, entries: [...queue.entries, ...added] }, entryIds };
+}
+
+/**
+ * Undoes a Gather: takes the entries it added back out of the queue, except the current entry
+ * and any the queue has already moved past, since those have been watched.
+ */
+export function undoGather(queue: Queue, entryIds: string[]): Queue {
+  const gathered = new Set(entryIds);
+  const cursor = currentIndex(queue);
+  const entries = queue.entries.filter((e, i) => i <= cursor || !gathered.has(e.id));
+  return entries.length === queue.entries.length ? queue : { ...queue, entries };
 }
 
 export function remove(queue: Queue, entryId: string): Queue {

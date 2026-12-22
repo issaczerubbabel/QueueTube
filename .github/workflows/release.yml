@@ -1,0 +1,52 @@
+# Builds the Firefox and Chrome packages and the source archive for a version tag (v1.2.0, …)
+# and attaches them to a GitHub Release. Uploading to the browser stores is done by hand.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Check the tag matches the version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PKG=$(node -p "require('./package.json').version")
+          MANIFEST=$(node -p "require('./src/manifest.json').version")
+          if [ "$VERSION" != "$PKG" ] || [ "$VERSION" != "$MANIFEST" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json ($PKG) and manifest.json ($MANIFEST)"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - name: Package for Firefox, Chrome and source review
+        run: |
+          mkdir -p builds
+          npx --yes web-ext@8 build -s dist -a builds --overwrite-dest --filename "queuetube-firefox-$VERSION.zip"
+          (cd dist && zip -qr "../builds/queuetube-chrome-$VERSION.zip" .)
+          npm run package-source
+          mv builds/queuetube-source.zip "builds/queuetube-source-$VERSION.zip"
+          ls -l builds
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" builds/*.zip \
+            --title "QueueTube $VERSION" \
+            --generate-notes

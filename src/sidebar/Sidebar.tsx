@@ -26,7 +26,7 @@ import { QueueList } from './QueueList';
 type Tab = 'queue' | 'history';
 
 export function Sidebar() {
-  const { ready, queue, settings } = useExtensionState();
+  const { ready, space, queue, settings } = useExtensionState();
   const [tab, setTab] = useState<Tab>('queue');
   const menu = useMenu();
   const { toast, show, dismiss } = useToast();
@@ -48,7 +48,14 @@ export function Sidebar() {
 
   const gather = async () => {
     const { gathered } = await send({ type: 'tabs/gather' });
-    show({ message: gathered ? `Gathered ${gathered} ${gathered === 1 ? 'tab' : 'tabs'}` : 'No other YouTube video tabs open' });
+    show(
+      gathered
+        ? {
+            message: `Gathered ${gathered} ${gathered === 1 ? 'tab' : 'tabs'}`,
+            action: { label: 'Undo', run: () => send({ type: 'tabs/undoGather' }) },
+          }
+        : { message: 'No other YouTube video tabs open' }
+    );
   };
 
   const collapsed = settings.sidebarCollapsed;
@@ -63,7 +70,7 @@ export function Sidebar() {
       <header className="panel-header">
         <div className="header-top">
           <div className="heading">
-            <h2>Global Queue</h2>
+            <h2>{space === 'private' ? 'Private queue' : 'Global Queue'}</h2>
             {subtitle !== null ? (
               <p className="subtitle">{subtitle}</p>
             ) : (
