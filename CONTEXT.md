@@ -4,6 +4,10 @@ QueueTube turns YouTube into a single-player experience: one browser tab plays v
 
 ## Language
 
+**Space**:
+Normal windows and private (incognito) windows are two separate spaces. Each has its own **Queue**, **History** and **Player tab**, and nothing crosses between them. The private space lives in memory only and is wiped when the last private window closes (ADR 0003).
+_Avoid_: profile, mode
+
 **Player tab**:
 The one browser tab on www.youtube.com that QueueTube plays videos in. There is at most one.
 _Avoid_: master tab, master player
@@ -40,12 +44,16 @@ _Avoid_: auto-gather, intercept
 A one-off user action that sweeps every open www.youtube.com watch tab (other than the **Player tab**) into the **Queue** and closes those tabs.
 _Avoid_: consolidate
 
+**Undo gather**:
+Reopening the tabs the last **Gather** closed, each in the window it came from (or a new window of the same kind if that one closed), and taking their **Entries** back out of the **Queue**. Entries the queue has already reached (the **Current entry** and those before it) stay, since they have been watched.
+
 **Free tab**:
 A YouTube tab the user explicitly opened outside QueueTube (e.g. "Open in new tab"). It is never **Auto-queued** or **Gathered**.
 
 ## Relationships
 
-- There is at most one **Player tab**; the **Queue** exists whether or not there is one.
+- Each **Space** has at most one **Player tab**; its **Queue** exists whether or not there is one.
+- **Auto-queue**, **Gather** and player election only ever see tabs of their own **Space**. **Settings** are shared.
 - A **Queue** has zero or one **Current entry**.
 - **Auto-queue** applies only to **Fresh tabs**; **Gather** applies to any non-**Free**, non-**Player** watch tab.
 - YouTube Music, YouTube Studio and other youtube.com subdomains are outside QueueTube's world: never a **Player tab**, never **Auto-queued**, never **Gathered**.
@@ -59,4 +67,5 @@ A YouTube tab the user explicitly opened outside QueueTube (e.g. "Open in new ta
 
 - "master" was used for the **Player tab**. Resolved: say **Player tab**.
 - "auto-gather" meant both closing *new* tabs and sweeping *all* tabs. Resolved: **Auto-queue** is the automatic, fresh-tab-only behaviour; **Gather** is the manual sweep.
+- "global queue" (the panel's heading) predates **Spaces**: there is one queue per space, and the panel says "Private queue" in a private window.
 - "currentVideoId" could not tell two **Entries** for the same video apart. Resolved: the queue tracks the **Current entry** by entry id.

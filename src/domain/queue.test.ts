@@ -12,6 +12,7 @@ import {
   currentEntry,
   describe,
   enqueue,
+  enqueueTracked,
   goBack,
   isCurrentPlaying,
   jumpTo,
@@ -21,6 +22,7 @@ import {
   remainingSeconds,
   remove,
   restore,
+  undoGather,
   upcoming,
 } from './queue';
 
@@ -222,5 +224,54 @@ group('restore', () => {
   it('restores the old current entry after a clear', () => {
     const before = queueOf(['a', 'b'], 1);
     expect(restore(clear(before), before).currentId).toBe('id2');
+  });
+});
+
+/** Ids that cannot collide with the ones `queueOf` hands out. */
+function gatherClock(): Clock {
+  let n = 0;
+  return { now: () => 2000 + n, newId: () => `g${++n}` };
+}
+
+group('enqueueTracked', () => {
+  it('reports the new entry for each video, and null for a skipped duplicate', () => {
+    const q = queueOf(['a']);
+    const { queue, entryIds } = enqueueTracked(q, [video('b'), video('a'), video('c')], { allowDuplicates: false }, gatherClock());
+    expect(ids(queue)).toEqual(['a', 'b', 'c']);
+    expect(entryIds).toEqual([queue.entries[1].id, null, queue.entries[2].id]);
+  });
+
+  it('returns the same queue when everything was a duplicate', () => {
+    const q = queueOf(['a']);
+    const result = enqueueTracked(q, [video('a')], { allowDuplicates: false });
+    expect(result.queue).toBe(q);
+    expect(result.entryIds).toEqual([null]);
+  });
+});
+
+group('undoGather', () => {
+  it('takes gathered entries back out and leaves the rest', () => {
+    const before = queueOf(['a']);
+    const { queue, entryIds } = enqueueTracked(before, [video('b'), video('c')], { allowDuplicates: false }, gatherClock());
+    expect(ids(undoGather(queue, entryIds.filter((id): id is string => id !== null)))).toEqual(['a']);
+  });
+
+  it('removes a gathered entry the user moved, wherever it is now', () => {
+    const { queue, entryIds } = enqueueTracked(queueOf(['a', 'b']), [video('c')], { allowDuplicates: false }, gatherClock());
+    const moved = move(queue, entryIds[0]!, 0);
+    expect(ids(undoGather(moved, [entryIds[0]!]))).toEqual(['a', 'b']);
+  });
+
+  it('keeps the current entry and entries already played', () => {
+    const q = queueOf(['a', 'b', 'c', 'd'], 2);
+    const gathered = [q.entries[1].id, q.entries[2].id, q.entries[3].id];
+    const result = undoGather(q, gathered);
+    expect(ids(result)).toEqual(['a', 'b', 'c']);
+    expect(result.currentId).toBe(q.currentId);
+  });
+
+  it('ignores entries that are already gone', () => {
+    const q = queueOf(['a']);
+    expect(undoGather(q, ['missing'])).toBe(q);
   });
 });

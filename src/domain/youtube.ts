@@ -66,14 +66,24 @@ export interface VideoInfo {
   channel: string;
 }
 
+/**
+ * How lookups fetch: never with the user's cookies, and, for a video from a private window,
+ * without leaving it in the browser's normal HTTP cache either.
+ */
+const lookupInit = (privately: boolean, signal: AbortSignal): RequestInit => ({
+  credentials: 'omit',
+  cache: privately ? 'no-store' : 'default',
+  signal,
+});
+
 /** Title and channel from YouTube's oEmbed endpoint, or null if unavailable. */
-export async function fetchVideoInfo(videoId: string, timeoutMs = 5000): Promise<VideoInfo | null> {
+export async function fetchVideoInfo(videoId: string, privately = false, timeoutMs = 5000): Promise<VideoInfo | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(
       `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl(videoId))}`,
-      { signal: controller.signal }
+      lookupInit(privately, controller.signal)
     );
     if (!res.ok) return null;
     const data = await res.json();
@@ -90,11 +100,11 @@ export async function fetchVideoInfo(videoId: string, timeoutMs = 5000): Promise
  * user's cookies). oEmbed does not report it, so this streams the page and stops reading as
  * soon as the player config mentions the length.
  */
-export async function fetchDuration(videoId: string, timeoutMs = 8000): Promise<number | null> {
+export async function fetchDuration(videoId: string, privately = false, timeoutMs = 8000): Promise<number | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(watchUrl(videoId), { credentials: 'omit', signal: controller.signal });
+    const res = await fetch(watchUrl(videoId), lookupInit(privately, controller.signal));
     if (!res.ok || !res.body) return null;
     const reader = res.body.getReader();
     const decoder = new TextDecoder();

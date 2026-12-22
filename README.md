@@ -13,7 +13,8 @@ Instead of allowing dozens of YouTube tabs to accumulate across your browser, Qu
 - 📦 **Gather tabs**: sweep every open YouTube video tab into the queue at once.
 - 🎨 **Native-feeling queue panel** inside YouTube's sidebar, styled like YouTube's own playlist panel and following its light/dark theme, with durations and time remaining.
 - 🖐️ **Reorder** by drag and drop, by keyboard (Alt+↑/↓), or with *Play next* / *Move to top*.
-- ↩️ **Undo** for removing a video or clearing the queue.
+- ↩️ **Undo** for removing a video, clearing the queue, or a Gather (the gathered tabs reopen where they were).
+- 🕶️ **Private windows stay private**: they get their own queue and player tab, kept in memory only and wiped when the last private window closes. Gather and auto-queue never mix private and normal tabs.
 - 🔁 **Auto-advance** to the next video when one ends (ads are ignored).
 - 🕘 **History** of what you moved past, with one-click replay.
 - 💾 **Import/export** the queue as a text file of links.
@@ -22,6 +23,15 @@ Instead of allowing dozens of YouTube tabs to accumulate across your browser, Qu
   - `Alt+Shift+.`: Play next
   - `Alt+Shift+,`: Play previous
   - `Alt+Shift+L`: Collapse or expand the panel
+
+### Using QueueTube in private windows
+
+Browsers keep extensions out of private windows until you allow them:
+
+- **Firefox:** `about:addons` → QueueTube → **Run in Private Windows** → *Allow*.
+- **Chrome / Edge / Brave:** `chrome://extensions` → QueueTube → **Details** → **Allow in Incognito**.
+
+Once allowed, a private window has its own queue, separate from your normal one.
 
 ---
 
@@ -50,6 +60,8 @@ npm run build
 ```
 
 The compiled extension will be output to `dist/`.
+
+Every tagged release (`v1.2.0` and later) also has ready-made zips on the repo's **Releases** page: one for Firefox, one for Chrome, and the source archive for Firefox Add-ons review.
 
 ### 3. Load Extension in Browser
 

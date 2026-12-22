@@ -2,6 +2,7 @@
 import browser from 'webextension-polyfill';
 import { isNewTabPage, isYouTubeSite, parseVideoId, watchUrl } from '../domain/youtube';
 import type { TabMessage } from '../shared/messages';
+import { Space, spaceOf } from '../shared/space';
 import { TabBook, forgetTab, saveBook } from './store';
 
 async function getTab(tabId: number): Promise<browser.Tabs.Tab | null> {
@@ -64,7 +65,7 @@ export async function setPlayer(book: TabBook, tabId: number | null, loading = f
  */
 export async function electPlayer(book: TabBook): Promise<{ tabId: number; videoId: string | null } | null> {
   const tabs = (await browser.tabs.query({ url: ['*://www.youtube.com/*', '*://youtube.com/*'] })).filter(
-    (t) => t.id !== undefined && !book.free.includes(t.id) && !book.fresh.includes(t.id)
+    (t) => t.id !== undefined && spaceOf(t.incognito) === book.space && !book.free.includes(t.id) && !book.fresh.includes(t.id)
   );
   const [focused] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
   const pick =
@@ -79,20 +80,43 @@ export async function focusTab(tabId: number): Promise<void> {
   if (tab?.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true });
 }
 
+/**
+ * Opens a tab in a window of the right kind for `space`: the last focused one if it fits,
+ * otherwise any open one, otherwise a new window. A private video never opens in a normal
+ * window, and the normal player never opens in a private one.
+ */
+export async function openTab(space: Space, url: string, active = true): Promise<browser.Tabs.Tab | null> {
+  const fits = (w: browser.Windows.Window) => w.id !== undefined && w.type === 'normal' && spaceOf(w.incognito) === space;
+  try {
+    const last = await browser.windows.getLastFocused().catch(() => null);
+    const target = last && fits(last) ? last : (await browser.windows.getAll({ windowTypes: ['normal'] })).find(fits);
+    if (target?.id !== undefined) {
+      const tab = await browser.tabs.create({ windowId: target.id, url, active });
+      if (active) await browser.windows.update(target.id, { focused: true }).catch(() => {});
+      return tab;
+    }
+    const window = await browser.windows.create({ url, incognito: space === 'private', focused: active });
+    return window.tabs?.[0] ?? null;
+  } catch (err) {
+    console.warn('[QueueTube] Could not open a tab', err);
+    return null;
+  }
+}
+
 /** Shows the player tab, opening YouTube as a new player if there is none. */
 export async function focusPlayer(book: TabBook): Promise<void> {
   const playerId = await currentPlayer(book);
   if (playerId !== null) return focusTab(playerId);
-  const tab = await browser.tabs.create({ url: 'https://www.youtube.com/', active: true });
-  if (tab.id !== undefined) await setPlayer(book, tab.id, true);
+  const tab = await openTab(book.space, 'https://www.youtube.com/');
+  if (tab?.id !== undefined) await setPlayer(book, tab.id, true);
 }
 
 /** Loads a video in the player tab, opening a new player tab if there is none. */
 export async function loadVideo(book: TabBook, videoId: string): Promise<void> {
   const playerId = await currentPlayer(book);
   if (playerId === null) {
-    const tab = await browser.tabs.create({ url: watchUrl(videoId), active: true });
-    if (tab.id !== undefined) await setPlayer(book, tab.id, true);
+    const tab = await openTab(book.space, watchUrl(videoId));
+    if (tab?.id !== undefined) await setPlayer(book, tab.id, true);
     return;
   }
   const tab = await getTab(playerId);
