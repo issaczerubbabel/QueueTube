@@ -1,10 +1,13 @@
-# Builds the Firefox and Chrome packages and the source archive for a version tag (v1.2.0, …)
-# and attaches them to a GitHub Release. Uploading to the browser stores is done by hand.
+# Builds the Firefox and Chrome packages and the source archive and attaches them to the GitHub
+# Release for the version in package.json. Runs when a v* tag is pushed, or from the Actions tab
+# ("Run workflow" on main), which creates the tag and the release itself. If the release already
+# exists (say it was drafted on github.com), the zips are added to it. Store uploads are by hand.
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -19,16 +22,20 @@ jobs:
           node-version: 20
           cache: npm
 
-      - name: Check the tag matches the version
+      - name: Work out the version and check it everywhere
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
           PKG=$(node -p "require('./package.json').version")
           MANIFEST=$(node -p "require('./src/manifest.json').version")
-          if [ "$VERSION" != "$PKG" ] || [ "$VERSION" != "$MANIFEST" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json ($PKG) and manifest.json ($MANIFEST)"
+          if [ "$PKG" != "$MANIFEST" ]; then
+            echo "package.json ($PKG) and manifest.json ($MANIFEST) disagree"
             exit 1
           fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$PKG" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $PKG"
+            exit 1
+          fi
+          echo "VERSION=$PKG" >> "$GITHUB_ENV"
+          echo "TAG=v$PKG" >> "$GITHUB_ENV"
 
       - run: npm ci
       - run: npm test
@@ -47,6 +54,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" builds/*.zip \
-            --title "QueueTube $VERSION" \
-            --generate-notes
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" builds/*.zip --clobber
+          else
+            gh release create "$TAG" builds/*.zip \
+              --target "$GITHUB_SHA" \
+              --title "QueueTube $VERSION" \
+              --generate-notes
+          fi

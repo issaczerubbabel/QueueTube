@@ -32,7 +32,7 @@ Tab bookkeeping (player tab id, fresh, free and reopened tabs, undo snapshot, la
 
 ## Releases
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`, which tests, builds and attaches three zips to a GitHub Release: the Firefox package (web-ext), the Chrome package (the same `dist/`, zipped) and the source archive Firefox Add-ons asks for. Uploading to the stores is done by hand.
+Pushing a `v*` tag, or pressing **Run workflow** on the *Release* workflow in the Actions tab, runs `.github/workflows/release.yml`. It tests, builds and attaches three zips to a GitHub Release: the Firefox package (web-ext), the Chrome package (the same `dist/`, zipped) and the source archive Firefox Add-ons asks for. Run from the Actions tab, it creates the `v<version>` tag and release itself; if the release already exists it adds the zips to it. Uploading to the stores is done by hand.
 
 ## Testing
 
