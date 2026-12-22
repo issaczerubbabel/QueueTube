@@ -86,9 +86,9 @@ export async function focusTab(tabId: number): Promise<void> {
  * window, and the normal player never opens in a private one.
  */
 export async function openTab(space: Space, url: string, active = true): Promise<browser.Tabs.Tab | null> {
-  const fits = (w: browser.Windows.Window) => w.id !== undefined && spaceOf(w.incognito) === space;
+  const fits = (w: browser.Windows.Window) => w.id !== undefined && w.type === 'normal' && spaceOf(w.incognito) === space;
   try {
-    const last = await browser.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+    const last = await browser.windows.getLastFocused().catch(() => null);
     const target = last && fits(last) ? last : (await browser.windows.getAll({ windowTypes: ['normal'] })).find(fits);
     if (target?.id !== undefined) {
       const tab = await browser.tabs.create({ windowId: target.id, url, active });
